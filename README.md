@@ -83,31 +83,30 @@ The result files contain TOCU-only audited snapshots and do not include comparis
 
 ### A. Seattle settings for Tables 2 and 3
 
-The Seattle TOCU runs in Tables 2 and 3 share the chronological 60/20/20 train/validation/test split, 12 input steps, and 12 forecast steps. Both use the same 1,729 test windows across 323 sensors, seeds 0, 1, and 2, and 50 samples per forecast. Table 2 reports the mean and sample standard deviation across seeds. Table 3 reports the mean across seeds.
+The TOCU runs in both tables use the same chronological 60/20/20 split and forecast 12 steps from 12 observations. They share 1,729 test windows across 323 sensors. Each run uses 50 samples per forecast, and both tables use seeds 0, 1, and 2.
 
-- **Table 2, main comparison.** The final Seattle configuration freezes the point backbone and uses a causal, graph-aware history adapter. Validation RMSE guides selection of the history adapter and horizon-wise affine calibration settings. After selection, the history adapter, affine calibration, and uncertainty head are refitted on training plus validation data. Test outcomes are used for final scoring.
-- **Table 3, module ablation.** The full reference and the three ablations share a point-backbone fine-tuning recipe with validation MAPE guiding point-model selection. Each run uses the trained point-correction adapter at a fixed blend of 1.0. Variants within each seed use the same evaluation random seed. The variants disable Frequency Conditioning (FC), Orthogonal Two-Source Uncertainty (OTU), or Sample-Mean Consistency (SMC) one at a time.
+**Table 2 (main comparison).** We froze the point backbone and used validation RMSE to select settings for the graph-aware causal history adapter and the horizon-wise affine correction. We then refitted the adapter, correction, and uncertainty head on the combined training and validation data. Table 2 reports the mean and sample standard deviation across seeds.
 
-The full-model rows below reflect these two configurations. Each ablated variant in Table 3 is compared with the full reference from Table 3. Point scores use the sample mean. With SMC enabled, this mean aligns with the point forecast. The SMC ablation scores the uncorrected sample mean.
+**Table 3 (ablation).** The four variants share the same backbone fine-tuning procedure, with validation MAPE guiding checkpoint selection. We set the point-correction adapter's blend weight to 1.0 and used the same evaluation seed across variants for each run seed. The three ablations each disable one component from the full Table 3 setting. These components are Frequency Conditioning (FC), Orthogonal Two-Source Uncertainty (OTU), and Sample-Mean Consistency (SMC). Table 3 reports the mean across seeds. In both tables, we used the test targets for final scoring.
 
 | Seattle TOCU configuration | MAE | RMSE | MAPE (%) | CRPS | MIS |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Table 2, final configuration | 93.21 | 152.24 | 16.80 | 0.0889 | 1065.53 |
 | Table 3, full ablation reference | 97.49 | 163.77 | 16.02 | 0.0944 | 1157.40 |
 
-The Table 2 TOCU means and sample standard deviations are available in the [audited metrics snapshot](results/metrics.json).
+Point metrics use the sample mean. SMC aligns it with the point forecast. The SMC ablation scores the raw sample mean. The Table 2 TOCU results are in [results/metrics.json](results/metrics.json).
 
 ### B. Predictive distributions for the point baselines in Table 2
 
-DTAF, RAST, and HyperD were re-evaluated with the same chronological split and 12-to-12 forecasting window. For each dataset and seed, the checkpoint was selected by validation MAE. The predictive distributions received no post-hoc calibration or residual fitting. Test outcomes were used to score the forecasts.
+We re-evaluated DTAF, RAST, and HyperD with the same chronological split and 12-to-12 forecast window. For each dataset and seed, we chose the checkpoint with the lowest validation MAE. We scored the test forecasts directly, with no residual fitting or post-hoc calibration.
 
-| Baseline | Distribution construction and sampling |
+| Baseline | Test-time sampling |
 | --- | --- |
-| DTAF | Run the selected checkpoint 50 times per test window with dropout active and gradients disabled. The 50 forecast trajectories form a Monte Carlo dropout ensemble. |
-| RAST | Put the checkpoint in evaluation mode, re-enable its four dropout modules, and run 50 forward passes per test window. The resulting trajectories form a Monte Carlo dropout ensemble. |
-| HyperD | The evaluation enables zero dropout modules. All 50 forecasts are identical, so the reported CRPS and MIS score a point mass at the deterministic forecast. Both interval endpoints equal that forecast. |
+| DTAF | We ran 50 Monte Carlo dropout passes per window with gradients disabled. |
+| RAST | We kept the model in evaluation mode except for its four dropout modules and ran 50 Monte Carlo dropout passes per window. |
+| HyperD | Dropout was inactive, so all 50 passes returned the same point forecast. CRPS and MIS score this point mass. Its interval width is zero. |
 
-Point metrics use the sample mean. MIS uses the 2.5th and 97.5th sample percentiles. CRPS is approximated using quantile losses at 19 levels from 0.05 through 0.95 in steps of 0.05, with normalization by the sum of absolute targets on the original scale. The six earlier baseline columns in Table 2 retain the values from the published comparison.
+We computed point metrics from the sample mean and MIS from the 2.5th and 97.5th sample percentiles. We approximated CRPS with quantile losses at 0.05, 0.10, …, 0.95 and normalized it by the sum of absolute targets on the original scale. The six earlier baselines in Table 2 use their previously published scores.
 
 ## License
 
